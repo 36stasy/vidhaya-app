@@ -102,17 +102,22 @@ self.addEventListener('push', function (e) {
   }));
 });
 
-self.addEventListener('notificationclick', function (e) {
-  e.notification.close();
-  var target = (e.notification.data && e.notification.data.url) || 'https://app.vidhaya.ru/';
-  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
-    for (var i = 0; i < list.length; i++) {
-      if (list[i].url.indexOf(self.location.origin) === 0 && 'focus' in list[i]) {
-        var dest = new URL(target,self.location.origin);
-        if(dest.origin===self.location.origin && /^#book-rem-[a-z0-9]{15}$/i.test(dest.hash)) list[i].postMessage({vdReminder:dest.hash});
-        return list[i].focus();
-      }
-    }
-    return clients.openWindow(target);
-  }));
-});
+// Сохраняем только ключ перехода, без текста и данных кабинета.
+self.addEventListener('notificationclick',function(e){
+ e.notification.close()
+ var dest=new URL(e.notification.data?.url||'/',self.location.origin)
+ var hash=dest.origin===self.location.origin&&/^#book-rem-[a-z0-9]{15}$/i.test(dest.hash)?dest.hash:''
+ var record={hash:hash,stamp:Date.now()}
+ var pending=hash?caches.open('vd-reminder-v1').then(c=>c.put(new URL('/.vd-reminder',self.location.origin).href,new Response(JSON.stringify(record)))).catch(noop):Promise.resolve()
+ var open=clients.matchAll({type:'window',includeUncontrolled:true}).then(function(list){
+  var pages=list.filter(w=>new URL(w.url).origin===self.location.origin&&(!w.frameType||w.frameType==='top-level'||w.frameType==='auxiliary'))
+  var win=pages.find(w=>w.focused)||pages.find(w=>w.visibilityState==='visible')||pages[0]
+  if(!win)return clients.openWindow(dest.href)
+  function deliver(){
+   if(hash)try{win.postMessage({vdReminder:hash,stamp:record.stamp})}catch(_){}
+  }
+  var focused=win.focused?Promise.resolve():Promise.resolve().then(()=>win.focus()).catch(noop)
+  return Promise.all([pending,focused]).then(deliver)
+ })
+ e.waitUntil(Promise.all([pending,open]))
+})
