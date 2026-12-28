@@ -107,7 +107,11 @@ self.addEventListener('notificationclick', function (e) {
   var target = (e.notification.data && e.notification.data.url) || 'https://app.vidhaya.ru/';
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
     for (var i = 0; i < list.length; i++) {
-      if (list[i].url.indexOf(self.location.origin) === 0 && 'focus' in list[i]) return list[i].focus();
+      if (list[i].url.indexOf(self.location.origin) === 0 && 'focus' in list[i]) {
+        var dest = new URL(target,self.location.origin);
+        if(dest.origin===self.location.origin && /^#book-rem-[a-z0-9]{15}$/i.test(dest.hash)) list[i].postMessage({vdReminder:dest.hash});
+        return list[i].focus();
+      }
     }
     return clients.openWindow(target);
   }));
