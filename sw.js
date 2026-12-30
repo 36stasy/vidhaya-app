@@ -106,7 +106,7 @@ self.addEventListener('push', function (e) {
 self.addEventListener('notificationclick',function(e){
  e.notification.close()
  var dest=new URL(e.notification.data?.url||'/',self.location.origin)
- var hash=dest.origin===self.location.origin&&/^#book-rem-[a-z0-9]{15}$/i.test(dest.hash)?dest.hash:''
+ var hash=dest.origin===self.location.origin&&/^#(?:book|wish)-rem-[a-z0-9]{15}$/i.test(dest.hash)?dest.hash:''
  var record={hash:hash,stamp:Date.now()}
  var pending=hash?caches.open('vd-reminder-v1').then(c=>c.put(new URL('/.vd-reminder',self.location.origin).href,new Response(JSON.stringify(record)))).catch(noop):Promise.resolve()
  var open=clients.matchAll({type:'window',includeUncontrolled:true}).then(function(list){
